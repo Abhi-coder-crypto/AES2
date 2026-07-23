@@ -72,11 +72,17 @@ router.post("/encrypt", async (req, res): Promise<void> => {
         return;
       }
       ivBuf = decodeInput(iv, ivFormat);
-      const expectedIvBytes = mode === "GCM" ? 12 : 16;
-      if (ivBuf.length !== expectedIvBytes) {
+      // CBC and CTR strictly require 16-byte IVs; GCM accepts any positive
+      // length (Node/OpenSSL will hash longer IVs down internally, matching
+      // the behaviour of devglan and other common tools).
+      if (mode !== "GCM" && ivBuf.length !== 16) {
         res.status(400).json({
-          error: `IV length mismatch: ${mode} requires ${expectedIvBytes} bytes, but got ${ivBuf.length} bytes.`,
+          error: `IV length mismatch: ${mode} requires 16 bytes, but got ${ivBuf.length} bytes.`,
         });
+        return;
+      }
+      if (mode === "GCM" && ivBuf.length === 0) {
+        res.status(400).json({ error: "GCM IV must not be empty." });
         return;
       }
     }
@@ -164,6 +170,16 @@ router.post("/decrypt", async (req, res): Promise<void> => {
         return;
       }
       ivBuf = decodeInput(iv, ivFormat);
+      if (mode !== "GCM" && ivBuf.length !== 16) {
+        res.status(400).json({
+          error: `IV length mismatch: ${mode} requires 16 bytes, but got ${ivBuf.length} bytes.`,
+        });
+        return;
+      }
+      if (mode === "GCM" && ivBuf.length === 0) {
+        res.status(400).json({ error: "GCM IV must not be empty." });
+        return;
+      }
     }
 
     if (mode === "GCM" && !tag) {
