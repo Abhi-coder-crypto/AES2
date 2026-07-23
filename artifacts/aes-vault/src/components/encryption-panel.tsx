@@ -148,13 +148,16 @@ export function EncryptionPanel({ onEncryptSuccess }: EncryptionPanelProps) {
     );
   };
 
-  const handleCopy = () => {
-    if (!output.ciphertext) return;
-    const textToCopy = isGCM && output.tag
-      ? `Ciphertext:\n${output.ciphertext}\n\nTag:\n${output.tag}`
-      : output.ciphertext;
+  // For GCM, the combined output is ciphertext||tag concatenated (matches devglan format)
+  const combinedOutput = React.useMemo(() => {
+    if (!output.ciphertext) return "";
+    if (isGCM && output.tag) return output.ciphertext + output.tag;
+    return output.ciphertext;
+  }, [output, isGCM]);
 
-    navigator.clipboard.writeText(textToCopy);
+  const handleCopy = () => {
+    if (!combinedOutput) return;
+    navigator.clipboard.writeText(combinedOutput);
     toast({ title: "Copied to clipboard" });
   };
 
@@ -378,24 +381,37 @@ export function EncryptionPanel({ onEncryptSuccess }: EncryptionPanelProps) {
 
       <div className="mt-8 pt-6 border-t-2 border-border space-y-4">
         <div className="flex items-center justify-between">
-          <Label className="text-sm">Output</Label>
-          <Button variant="ghost" size="sm" onClick={handleCopy} disabled={!output.ciphertext}>
+          <Label className="text-sm">
+            Output
+            {isGCM && output.tag && (
+              <span className="ml-2 text-xs text-muted-foreground font-normal">(ciphertext + auth tag combined)</span>
+            )}
+          </Label>
+          <Button variant="ghost" size="sm" onClick={handleCopy} disabled={!combinedOutput}>
             <Copy className="w-4 h-4 mr-2" /> Copy
           </Button>
         </div>
-        
+
         <div className="relative">
           <Textarea
             readOnly
-            value={output.ciphertext}
+            value={combinedOutput}
             placeholder="Ciphertext will appear here..."
             className="h-28 font-mono bg-muted/30 focus-visible:ring-0"
           />
         </div>
+
         {isGCM && output.tag && (
-          <div className="space-y-2">
-            <Label className="text-xs text-muted-foreground">Auth Tag</Label>
-            <Input readOnly value={output.tag} className="font-mono bg-muted/30" />
+          <div className="space-y-2 p-3 bg-muted/20 border border-muted rounded text-xs">
+            <p className="text-muted-foreground font-semibold uppercase tracking-wide">Breakdown</p>
+            <div className="space-y-1">
+              <p className="text-muted-foreground">Ciphertext</p>
+              <p className="font-mono break-all">{output.ciphertext}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-muted-foreground">Auth Tag</p>
+              <p className="font-mono break-all">{output.tag}</p>
+            </div>
           </div>
         )}
       </div>
