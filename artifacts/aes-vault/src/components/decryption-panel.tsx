@@ -72,6 +72,32 @@ export const DecryptionPanel = forwardRef<DecryptPanelRef, {}>((props, ref) => {
   const isECB = mode === "ECB";
   const isGCM = mode === "GCM";
 
+  const keyValue = form.watch("key");
+  const keyFormat = form.watch("keyFormat");
+
+  const detectedKeySize = React.useMemo((): 128 | 192 | 256 | null => {
+    if (!keyValue) return null;
+    let bytes: number;
+    if (keyFormat === "hex") {
+      bytes = keyValue.replace(/\s/g, "").length / 2;
+    } else if (keyFormat === "base64") {
+      const clean = keyValue.replace(/[^A-Za-z0-9+/]/g, "");
+      bytes = Math.floor(clean.length * 3 / 4);
+    } else {
+      bytes = new TextEncoder().encode(keyValue).length;
+    }
+    if (bytes === 16) return 128;
+    if (bytes === 24) return 192;
+    if (bytes === 32) return 256;
+    return null;
+  }, [keyValue, keyFormat]);
+
+  React.useEffect(() => {
+    if (detectedKeySize !== null) {
+      form.setValue("keySize", detectedKeySize, { shouldValidate: false });
+    }
+  }, [detectedKeySize, form]);
+
   const onSubmit = (values: DecryptFormValues) => {
     setPlaintext("");
     decryptMutation.mutate(
@@ -161,42 +187,53 @@ export const DecryptionPanel = forwardRef<DecryptPanelRef, {}>((props, ref) => {
                 </FormItem>
               )}
             />
-            <div className="flex flex-col sm:flex-row gap-4">
-              <FormField
-                control={form.control}
-                name="keyFormat"
-                render={({ field }) => (
-                  <FormItem className="flex-1">
-                    <FormControl>
-                      <Tabs value={field.value} onValueChange={field.onChange} className="w-full">
-                        <TabsList className="w-full grid grid-cols-3">
-                          <TabsTrigger value="plaintext">Plain</TabsTrigger>
-                          <TabsTrigger value="base64">B64</TabsTrigger>
-                          <TabsTrigger value="hex">Hex</TabsTrigger>
-                        </TabsList>
-                      </Tabs>
-                    </FormControl>
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="keySize"
-                render={({ field }) => (
-                  <FormItem className="w-32">
-                    <Select value={String(field.value)} onValueChange={field.onChange}>
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-col sm:flex-row gap-4">
+                <FormField
+                  control={form.control}
+                  name="keyFormat"
+                  render={({ field }) => (
+                    <FormItem className="flex-1">
+                      <FormLabel className="text-xs text-muted-foreground">Key Format</FormLabel>
                       <FormControl>
-                        <SelectTrigger><SelectValue placeholder="Size" /></SelectTrigger>
+                        <Tabs value={field.value} onValueChange={field.onChange} className="w-full">
+                          <TabsList className="w-full grid grid-cols-3">
+                            <TabsTrigger value="plaintext">Plain</TabsTrigger>
+                            <TabsTrigger value="base64">B64</TabsTrigger>
+                            <TabsTrigger value="hex">Hex</TabsTrigger>
+                          </TabsList>
+                        </Tabs>
                       </FormControl>
-                      <SelectContent>
-                        <SelectItem value="128">128-bit</SelectItem>
-                        <SelectItem value="192">192-bit</SelectItem>
-                        <SelectItem value="256">256-bit</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )}
-              />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="keySize"
+                  render={({ field }) => (
+                    <FormItem className="w-36">
+                      <FormLabel className="text-xs text-muted-foreground">Key Size in Bits</FormLabel>
+                      <Select value={String(field.value)} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger><SelectValue placeholder="Size" /></SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="128">128</SelectItem>
+                          <SelectItem value="192">192</SelectItem>
+                          <SelectItem value="256">256</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </FormItem>
+                  )}
+                />
+              </div>
+              {keyValue && (
+                <p className={`text-xs font-mono ${detectedKeySize ? "text-green-600 dark:text-green-400" : "text-destructive"}`}>
+                  {detectedKeySize
+                    ? `✓ ${detectedKeySize}-bit key detected — Key Size set automatically`
+                    : "⚠ Key length doesn't match 128 / 192 / 256 bits — check key & format"}
+                </p>
+              )}
             </div>
           </div>
 
