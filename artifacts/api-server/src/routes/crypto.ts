@@ -32,7 +32,10 @@ function encodeOutput(buf: Buffer, format: string): string {
 router.post("/encrypt", async (req, res): Promise<void> => {
   const parsed = EncryptBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    const firstIssue = parsed.error.issues[0];
+    const field = firstIssue?.path.join(".") || "input";
+    const message = firstIssue?.message || "Invalid request";
+    res.status(400).json({ error: `Validation error on '${field}': ${message}` });
     return;
   }
 
@@ -118,7 +121,10 @@ router.post("/encrypt", async (req, res): Promise<void> => {
 router.post("/decrypt", async (req, res): Promise<void> => {
   const parsed = DecryptBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    const firstIssue = parsed.error.issues[0];
+    const field = firstIssue?.path.join(".") || "input";
+    const message = firstIssue?.message || "Invalid request";
+    res.status(400).json({ error: `Validation error on '${field}': ${message}` });
     return;
   }
 
@@ -212,7 +218,10 @@ router.post("/decrypt", async (req, res): Promise<void> => {
 router.post("/generate-key", async (req, res): Promise<void> => {
   const parsed = GenerateKeyBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    const firstIssue = parsed.error.issues[0];
+    const field = firstIssue?.path.join(".") || "input";
+    const message = firstIssue?.message || "Invalid request";
+    res.status(400).json({ error: `Validation error on '${field}': ${message}` });
     return;
   }
 
@@ -230,7 +239,10 @@ router.post("/generate-key", async (req, res): Promise<void> => {
 router.post("/generate-iv", async (req, res): Promise<void> => {
   const parsed = GenerateIvBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    const firstIssue = parsed.error.issues[0];
+    const field = firstIssue?.path.join(".") || "input";
+    const message = firstIssue?.message || "Invalid request";
+    res.status(400).json({ error: `Validation error on '${field}': ${message}` });
     return;
   }
 

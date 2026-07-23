@@ -88,7 +88,7 @@ export const DecryptionPanel = forwardRef<DecryptPanelRef, {}>((props, ref) => {
           toast({ title: "Decryption Successful", description: "Data successfully decrypted." });
         },
         onError: (err) => {
-          toast({ title: "Decryption Failed", description: err.error?.error || "Unknown error", variant: "destructive" });
+          toast({ title: "Decryption Failed", description: err.data?.error || err.message || "Unknown error", variant: "destructive" });
         }
       }
     );

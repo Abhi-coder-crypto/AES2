@@ -115,7 +115,7 @@ export function EncryptionPanel({ onEncryptSuccess }: EncryptionPanelProps) {
           }
         },
         onError: (err) => {
-          toast({ title: "Encryption Failed", description: err.error?.error || "Unknown error", variant: "destructive" });
+          toast({ title: "Encryption Failed", description: err.data?.error || err.message || "Unknown error", variant: "destructive" });
         }
       }
     );
