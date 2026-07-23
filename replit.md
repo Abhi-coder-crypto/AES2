@@ -1,6 +1,6 @@
-# [Project name]
+# AIRAVATA AES Vault
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A full-stack AES encryption/decryption tool — two-panel interface supporting ECB, CBC, CTR, and GCM modes with key/IV generation, format toggles, and GCM authentication tag handling.
 
 ## Run & Operate
 

@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AIRAVATA AES Vault API — AES encryption/decryption operations
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: crypto
+    description: AES encryption and decryption operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,95 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /encrypt:
+    post:
+      operationId: encrypt
+      tags: [crypto]
+      summary: Encrypt plaintext with AES
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EncryptInput"
+      responses:
+        "200":
+          description: Encrypted result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EncryptResult"
+        "400":
+          description: Invalid input (key length mismatch, IV issues, etc.)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /decrypt:
+    post:
+      operationId: decrypt
+      tags: [crypto]
+      summary: Decrypt AES ciphertext
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecryptInput"
+      responses:
+        "200":
+          description: Decrypted result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DecryptResult"
+        "400":
+          description: Invalid input or authentication failure
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /generate-key:
+    post:
+      operationId: generateKey
+      tags: [crypto]
+      summary: Generate a random AES key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateKeyInput"
+      responses:
+        "200":
+          description: Generated key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateKeyResult"
+
+  /generate-iv:
+    post:
+      operationId: generateIv
+      tags: [crypto]
+      summary: Generate a random IV/nonce
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateIvInput"
+      responses:
+        "200":
+          description: Generated IV
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateIvResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +125,160 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    EncryptInput:
+      type: object
+      required: [plaintext, key, keyFormat, mode, keySize, outputFormat]
+      properties:
+        plaintext:
+          type: string
+          description: The plaintext to encrypt
+        key:
+          type: string
+          description: The secret key (in keyFormat encoding)
+        keyFormat:
+          type: string
+          enum: [plaintext, base64, hex]
+          description: Encoding of the key string
+        mode:
+          type: string
+          enum: [ECB, CBC, CTR, GCM]
+          description: AES cipher mode
+        keySize:
+          type: integer
+          enum: [128, 192, 256]
+          description: Key size in bits
+        iv:
+          type: ["string", "null"]
+          description: IV/nonce string (required for CBC, CTR, GCM)
+        ivFormat:
+          type: ["string", "null"]
+          enum: [plaintext, base64, hex]
+          description: Encoding of the IV string
+        tagLength:
+          type: ["integer", "null"]
+          enum: [96, 104, 112, 120, 128]
+          description: GCM auth tag length in bits (GCM only, default 128)
+        outputFormat:
+          type: string
+          enum: [base64, hex]
+          description: Encoding for the ciphertext output
+
+    EncryptResult:
+      type: object
+      required: [ciphertext, outputFormat]
+      properties:
+        ciphertext:
+          type: string
+          description: Encrypted data in outputFormat encoding
+        iv:
+          type: ["string", "null"]
+          description: IV used (in outputFormat encoding), returned for reference
+        tag:
+          type: ["string", "null"]
+          description: GCM auth tag in outputFormat encoding (GCM only)
+        outputFormat:
+          type: string
+          enum: [base64, hex]
+
+    DecryptInput:
+      type: object
+      required: [ciphertext, inputFormat, key, keyFormat, mode, keySize, outputFormat]
+      properties:
+        ciphertext:
+          type: string
+          description: Ciphertext to decrypt (in inputFormat encoding)
+        inputFormat:
+          type: string
+          enum: [base64, hex]
+          description: Encoding of the ciphertext input
+        key:
+          type: string
+          description: The secret key (in keyFormat encoding)
+        keyFormat:
+          type: string
+          enum: [plaintext, base64, hex]
+        mode:
+          type: string
+          enum: [ECB, CBC, CTR, GCM]
+        keySize:
+          type: integer
+          enum: [128, 192, 256]
+        iv:
+          type: ["string", "null"]
+          description: IV/nonce (required for CBC, CTR, GCM)
+        ivFormat:
+          type: ["string", "null"]
+          enum: [plaintext, base64, hex]
+        tag:
+          type: ["string", "null"]
+          description: GCM auth tag (required for GCM, in inputFormat encoding)
+        tagLength:
+          type: ["integer", "null"]
+          enum: [96, 104, 112, 120, 128]
+        outputFormat:
+          type: string
+          enum: [plaintext, base64]
+          description: Output encoding for plaintext
+
+    DecryptResult:
+      type: object
+      required: [plaintext]
+      properties:
+        plaintext:
+          type: string
+          description: Decrypted result in the requested output format
+
+    GenerateKeyInput:
+      type: object
+      required: [keySize, format]
+      properties:
+        keySize:
+          type: integer
+          enum: [128, 192, 256]
+          description: Desired key size in bits
+        format:
+          type: string
+          enum: [plaintext, base64, hex]
+          description: Output encoding for the generated key
+
+    GenerateKeyResult:
+      type: object
+      required: [key, format]
+      properties:
+        key:
+          type: string
+          description: Generated random key in the requested format
+        format:
+          type: string
+          enum: [plaintext, base64, hex]
+
+    GenerateIvInput:
+      type: object
+      required: [mode, format]
+      properties:
+        mode:
+          type: string
+          enum: [ECB, CBC, CTR, GCM]
+          description: Cipher mode — determines IV byte length (12 bytes for GCM, 16 for CBC/CTR)
+        format:
+          type: string
+          enum: [plaintext, base64, hex]
+          description: Output encoding for the generated IV
+
+    GenerateIvResult:
+      type: object
+      required: [iv, format]
+      properties:
+        iv:
+          type: string
+          description: Generated random IV in the requested format
+        format:
+          type: string
+          enum: [plaintext, base64, hex]

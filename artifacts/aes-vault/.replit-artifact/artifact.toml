@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "AIRAVATA AES Vault"
+version = "1.0.0"
+id = "artifacts/aes-vault"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25050
+
+[services.development]
+run = "pnpm --filter @workspace/aes-vault run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/aes-vault", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/aes-vault/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25050"
+BASE_PATH = "/"
