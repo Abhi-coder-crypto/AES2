@@ -15,6 +15,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { fpDecode, type FpEncodeMode } from "@/lib/fp-encode";
 
 const decryptSchema = z.object({
   ciphertext: z.string().min(1, "Ciphertext is required"),
@@ -39,6 +42,8 @@ export interface DecryptPanelRef {
 export const DecryptionPanel = forwardRef<DecryptPanelRef, {}>((props, ref) => {
   const { toast } = useToast();
   const [plaintext, setPlaintext] = React.useState("");
+  const [fpEnabled, setFpEnabled] = React.useState(false);
+  const [fpMode, setFpMode] = React.useState<FpEncodeMode>("alphanumeric");
 
   const decryptMutation = useDecrypt();
 
@@ -100,10 +105,23 @@ export const DecryptionPanel = forwardRef<DecryptPanelRef, {}>((props, ref) => {
 
   const onSubmit = (values: DecryptFormValues) => {
     setPlaintext("");
+
+    // If FP encoding was used during encryption, decode the ciphertext first
+    let ciphertext = values.ciphertext;
+    if (fpEnabled) {
+      try {
+        ciphertext = fpDecode(values.ciphertext, values.key, values.keyFormat, fpMode);
+      } catch {
+        toast({ title: "FP Decode Failed", description: "Could not decode ciphertext. Make sure encoding mode matches what was used during encryption.", variant: "destructive" });
+        return;
+      }
+    }
+
     decryptMutation.mutate(
       {
         data: {
           ...values,
+          ciphertext,
           iv: isECB ? undefined : values.iv,
           tag: isGCM ? values.tag : undefined,
         }
@@ -137,13 +155,56 @@ export const DecryptionPanel = forwardRef<DecryptPanelRef, {}>((props, ref) => {
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+
+          {/* Format-Preserving Decode toggle */}
+          <div className="p-3 bg-muted/40 border-2 border-muted rounded space-y-3">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="fp-decode"
+                checked={fpEnabled}
+                onCheckedChange={(v) => setFpEnabled(!!v)}
+              />
+              <label htmlFor="fp-decode" className="text-sm font-medium cursor-pointer select-none">
+                Format-Preserving Decode Input
+              </label>
+            </div>
+            {fpEnabled && (
+              <>
+                <RadioGroup
+                  value={fpMode}
+                  onValueChange={(v) => setFpMode(v as FpEncodeMode)}
+                  className="flex gap-6 pl-6"
+                >
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="alphanumeric" id="fpd-alpha" />
+                    <label htmlFor="fpd-alpha" className="text-xs cursor-pointer">
+                      Alphanumeric
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="type-preserving" id="fpd-type" />
+                    <label htmlFor="fpd-type" className="text-xs cursor-pointer">
+                      Type-Preserving
+                    </label>
+                  </div>
+                </RadioGroup>
+                <p className="text-xs text-muted-foreground pl-6">
+                  Paste the FP-encoded ciphertext below. Auth tag must be pasted raw (unencoded) in its own field.
+                </p>
+              </>
+            )}
+          </div>
+
           <div className="space-y-3">
             <FormField
               control={form.control}
               name="ciphertext"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Ciphertext</FormLabel>
+                  <FormLabel>
+                    Ciphertext
+                    {fpEnabled && <span className="ml-2 text-xs text-primary font-normal">(FP-encoded — will be decoded before AES)</span>}
+                  </FormLabel>
                   <FormControl>
                     <Textarea
                       placeholder="Enter ciphertext to decrypt..."

@@ -15,6 +15,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { fpEncode, type FpEncodeMode } from "@/lib/fp-encode";
 
 const encryptSchema = z.object({
   plaintext: z.string().min(1, "Plaintext is required"),
@@ -37,6 +40,8 @@ interface EncryptionPanelProps {
 export function EncryptionPanel({ onEncryptSuccess }: EncryptionPanelProps) {
   const { toast } = useToast();
   const [output, setOutput] = React.useState<{ ciphertext: string; tag?: string | null }>({ ciphertext: "" });
+  const [fpEnabled, setFpEnabled] = React.useState(false);
+  const [fpMode, setFpMode] = React.useState<FpEncodeMode>("alphanumeric");
 
   const encryptMutation = useEncrypt();
   const generateKeyMutation = useGenerateKey();
@@ -148,12 +153,19 @@ export function EncryptionPanel({ onEncryptSuccess }: EncryptionPanelProps) {
     );
   };
 
-  // For GCM, the combined output is ciphertext||tag concatenated (matches devglan format)
-  const combinedOutput = React.useMemo(() => {
+  // Apply format-preserving encoding to the ciphertext portion of the output
+  const encodedCiphertext = React.useMemo(() => {
     if (!output.ciphertext) return "";
-    if (isGCM && output.tag) return output.ciphertext + output.tag;
-    return output.ciphertext;
-  }, [output, isGCM]);
+    if (!fpEnabled) return output.ciphertext;
+    return fpEncode(output.ciphertext, keyValue, keyFormat, fpMode);
+  }, [output.ciphertext, fpEnabled, fpMode, keyValue, keyFormat]);
+
+  // Combined display: for GCM, append raw tag after encoded ciphertext
+  const combinedOutput = React.useMemo(() => {
+    if (!encodedCiphertext) return "";
+    if (isGCM && output.tag) return encodedCiphertext + output.tag;
+    return encodedCiphertext;
+  }, [encodedCiphertext, output.tag, isGCM]);
 
   const handleCopy = () => {
     if (!combinedOutput) return;
@@ -380,11 +392,50 @@ export function EncryptionPanel({ onEncryptSuccess }: EncryptionPanelProps) {
       </Form>
 
       <div className="mt-8 pt-6 border-t-2 border-border space-y-4">
+        {/* Format-Preserving Encoding toggle */}
+        <div className="p-3 bg-muted/40 border-2 border-muted rounded space-y-3">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="fp-encode"
+              checked={fpEnabled}
+              onCheckedChange={(v) => setFpEnabled(!!v)}
+            />
+            <label htmlFor="fp-encode" className="text-sm font-medium cursor-pointer select-none">
+              Format-Preserving Encode Output
+            </label>
+          </div>
+          {fpEnabled && (
+            <RadioGroup
+              value={fpMode}
+              onValueChange={(v) => setFpMode(v as FpEncodeMode)}
+              className="flex gap-6 pl-6"
+            >
+              <div className="flex items-center gap-2">
+                <RadioGroupItem value="alphanumeric" id="fp-alpha" />
+                <label htmlFor="fp-alpha" className="text-xs cursor-pointer">
+                  Alphanumeric <span className="text-muted-foreground">(any char → any letter/digit)</span>
+                </label>
+              </div>
+              <div className="flex items-center gap-2">
+                <RadioGroupItem value="type-preserving" id="fp-type" />
+                <label htmlFor="fp-type" className="text-xs cursor-pointer">
+                  Type-Preserving <span className="text-muted-foreground">(digits stay digits, letters stay letters)</span>
+                </label>
+              </div>
+            </RadioGroup>
+          )}
+        </div>
+
         <div className="flex items-center justify-between">
           <Label className="text-sm">
             Output
             {isGCM && output.tag && (
-              <span className="ml-2 text-xs text-muted-foreground font-normal">(ciphertext + auth tag combined)</span>
+              <span className="ml-2 text-xs text-muted-foreground font-normal">
+                ({fpEnabled ? "encoded ciphertext" : "ciphertext"} + auth tag)
+              </span>
+            )}
+            {fpEnabled && (
+              <span className="ml-2 text-xs text-primary font-normal">· FP encoded</span>
             )}
           </Label>
           <Button variant="ghost" size="sm" onClick={handleCopy} disabled={!combinedOutput}>
@@ -405,13 +456,21 @@ export function EncryptionPanel({ onEncryptSuccess }: EncryptionPanelProps) {
           <div className="space-y-2 p-3 bg-muted/20 border border-muted rounded text-xs">
             <p className="text-muted-foreground font-semibold uppercase tracking-wide">Breakdown</p>
             <div className="space-y-1">
-              <p className="text-muted-foreground">Ciphertext</p>
-              <p className="font-mono break-all">{output.ciphertext}</p>
+              <p className="text-muted-foreground">
+                Ciphertext{fpEnabled && <span className="ml-1 text-primary">(FP encoded)</span>}
+              </p>
+              <p className="font-mono break-all">{encodedCiphertext}</p>
             </div>
             <div className="space-y-1">
-              <p className="text-muted-foreground">Auth Tag</p>
+              <p className="text-muted-foreground">Auth Tag <span className="text-muted-foreground/60">(raw — paste into decrypt panel)</span></p>
               <p className="font-mono break-all">{output.tag}</p>
             </div>
+            {fpEnabled && (
+              <div className="space-y-1 pt-1 border-t border-muted">
+                <p className="text-muted-foreground">Raw Ciphertext <span className="text-muted-foreground/60">(before encoding)</span></p>
+                <p className="font-mono break-all text-muted-foreground">{output.ciphertext}</p>
+              </div>
+            )}
           </div>
         )}
       </div>
