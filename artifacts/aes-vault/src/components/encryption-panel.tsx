@@ -284,9 +284,6 @@ export function EncryptionPanel({ onEncryptSuccess }: EncryptionPanelProps) {
                     <SelectTrigger><SelectValue placeholder="Mode" /></SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="ECB">ECB (Electronic Codebook)</SelectItem>
-                    <SelectItem value="CBC">CBC (Cipher Block Chaining)</SelectItem>
-                    <SelectItem value="CTR">CTR (Counter)</SelectItem>
                     <SelectItem value="GCM">GCM (Galois/Counter Mode)</SelectItem>
                   </SelectContent>
                 </Select>
