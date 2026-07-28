@@ -1,0 +1,1 @@
+- [Importing GitHub projects](importing-github-projects.md) — artifact.toml files on disk do not auto-register with Replit; must call createArtifact to register them.
