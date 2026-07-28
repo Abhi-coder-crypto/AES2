@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "Bpw5G_d3_1bsFA_crYgsC"
+uri = "file://AES_VAULT_GUIDE.md"
+type = "text"
+title = "AES Vault — How It Works"
